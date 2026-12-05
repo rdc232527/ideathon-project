@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Delhi Civic Issue Reporter</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f4f6f8;color:#1f2933;line-height:1.5}
+  header{background:#0f3d5e;color:#fff;padding:18px 16px}
+  .wrap{max-width:1100px;margin:auto}
+  .head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+  h1{font-size:1.4rem}
+  header p{opacity:.8;font-size:.9rem}
+  button{font:inherit;cursor:pointer;border:1px solid #cbd5e1;background:#fff;color:#1f2933;border-radius:8px;padding:8px 14px}
+  button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #f59e0b}
+  button.active{background:#0f766e;border-color:#0f766e;color:#fff}
+  main{padding:16px}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
+  .stat,.panel,.card{background:#fff;border-radius:12px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+  .stat{padding:12px;text-align:center;border-top:4px solid #0f3d5e}
+  .stat.open{border-color:#d97706}
+  .stat.done{border-color:#15803d}
+  .stat b{display:block;font-size:1.7rem}
+  .stat span{font-size:.8rem;color:#64748b}
+  .layout{display:grid;grid-template-columns:320px 1fr;gap:16px;align-items:start}
+  .panel{padding:16px}
+  label{display:block;font-size:.85rem;font-weight:600;margin-top:10px}
+  input,select,textarea{width:100%;font:inherit;padding:8px;border:1px solid #cbd5e1;border-radius:8px;margin-top:4px}
+  .submit{width:100%;margin-top:14px;background:#0f3d5e;color:#fff;border:0}
+  .filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+  .card{padding:14px;display:flex;flex-direction:column;gap:8px;overflow-wrap:anywhere}
+  .row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+  .tag{font-size:.75rem;font-weight:600;padding:2px 10px;border-radius:99px;background:#e2e8f0}
+  .Open{background:#fef3c7;color:#92400e}
+  .Resolved{background:#dcfce7;color:#166534}
+  .card h3{font-size:1rem}
+  .meta{font-size:.8rem;color:#64748b}
+  .card p{font-size:.9rem;flex:1}
+  .msg{color:#15803d;font-size:.85rem;margin-top:8px;min-height:1.3em}
+  footer{text-align:center;color:#64748b;font-size:.8rem;padding:20px}
+  @media(max-width:760px){.layout{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap head">
+    <div>
+      <h1>🏙️ Delhi Civic Issue Reporter</h1>
+      <p>Report and track problems in your neighbourhood</p>
+    </div>
+    <button id="adminBtn" aria-pressed="false">Admin Mode: Off</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="stats">
+    <div class="stat"><b id="total">0</b><span>Total Issues</span></div>
+    <div class="stat open"><b id="open">0</b><span>Open</span></div>
+    <div class="stat done"><b id="resolved">0</b><span>Resolved</span></div>
+  </section>
+
+  <div class="layout">
+    <form class="panel" id="form">
+      <h2>Report an Issue</h2>
+      <label for="title">Title</label>
+      <input id="title" maxlength="80" required placeholder="e.g. Deep pothole near market">
+      <label for="category">Category</label>
+      <select id="category">
+        <option>Potholes</option>
+        <option>Garbage</option>
+        <option>Streetlights</option>
+        <option>Water</option>
+      </select>
+      <label for="location">Location</label>
+      <input id="location" maxlength="80" required placeholder="e.g. Mukherjee Nagar">
+      <label for="desc">Description</label>
+      <textarea id="desc" rows="4" maxlength="300" required></textarea>
+      <button class="submit" type="submit">Submit Report</button>
+      <div class="msg" id="msg" role="status"></div>
+    </form>
+
+    <section>
+      <div class="filters" id="filters"></div>
+      <div class="grid" id="grid"></div>
+    </section>
+  </div>
+</main>
+
+<footer>Demo project with sample data. Not an official government service. Reports are saved only in this browser.</footer>
+
+<script>
+const KEY = "delhiCivicIssues";
+const icons = {Potholes:"🕳️", Garbage:"🗑️", Streetlights:"💡", Water:"🚰"};
+const daysAgo = n => Date.now() - n * 86400000;
+
+const samples = [
+  ["Potholes","Large potholes near coaching centres","Batra Cinema area, Mukherjee Nagar","Several deep potholes are slowing traffic and splashing students.",34,2,"Open"],
+  ["Garbage","Overflowing garbage bin","Main Market, Mukherjee Nagar","Waste has spilled onto the footpath and has not been cleared.",27,1,"Open"],
+  ["Streetlights","Streetlights not working","Bandh Road, Mukherjee Nagar","The stretch is very dark after 7 pm and feels unsafe.",41,5,"Open"],
+  ["Water","Leaking water pipeline","Outram Lines, near Mukherjee Nagar","Clean water has been flowing onto the road since morning.",19,3,"Resolved"],
+  ["Potholes","Broken road surface","Pusa Road, Karol Bagh","Uneven patch is risky for two-wheelers.",15,6,"Open"],
+  ["Garbage","Garbage dumped beside park","Lajpat Nagar II","Mixed waste is piling up next to the park entrance.",12,8,"Resolved"],
+  ["Water","Low water pressure","Sector 7, Dwarka","Water barely reaches upper floors in the mornings.",22,4,"Open"],
+  ["Streetlights","Flickering streetlight","Sector 8, Rohini","The light near the bus stop keeps switching off.",8,7,"Open"]
+].map((s, i) => ({id:"s"+i, category:s[0], title:s[1], location:s[2], desc:s[3],
+  votes:s[4], date:daysAgo(s[5]), status:s[6], voted:false}));
+
+function load(){
+  try {
+    const data = JSON.parse(localStorage.getItem(KEY));
+    return Array.isArray(data) ? data : samples;
+  } catch(e) { return samples; }
+}
+function save(){
+  try { localStorage.setItem(KEY, JSON.stringify(issues)); return true; }
+  catch(e) { return false; }
+}
+
+let issues = load();
+let filter = "All";
+let admin = false;
+const $ = id => document.getElementById(id);
+
+// Safely creates elements so typed text is never run as code
+function el(tag, text, cls){
+  const node = document.createElement(tag);
+  if (text) node.textContent = text;
+  if (cls) node.className = cls;
+  return node;
+}
+
+function render(){
+  const done = issues.filter(i => i.status === "Resolved").length;
+  $("total").textContent = issues.length;
+  $("open").textContent = issues.length - done;
+  $("resolved").textContent = done;
+
+  $("filters").replaceChildren(...["All", ...Object.keys(icons)].map(c => {
+    const b = el("button", c, c === filter ? "active" : "");
+    b.onclick = () => { filter = c; render(); };
+    return b;
+  }));
+
+  const list = issues.filter(i => filter === "All" || i.category === filter);
+  $("grid").replaceChildren(...list.map(card));
+  if (!list.length) $("grid").append(el("p", "No issues in this category yet."));
+}
+
+function card(issue){
+  const c = el("article", "", "card");
+  const top = el("div", "", "row");
+  top.append(el("span", icons[issue.category] + " " + issue.category, "tag"),
+             el("span", issue.status, "tag " + issue.status));
+
+  const date = new Date(issue.date).toLocaleDateString("en-IN", {day:"numeric", month:"short"});
+  const bottom = el("div", "", "row");
+
+  const up = el("button", "▲ Upvote (" + issue.votes + ")", issue.voted ? "active" : "");
+  up.onclick = () => {
+    issue.voted = !issue.voted;
+    issue.votes += issue.voted ? 1 : -1;
+    save(); render();
+  };
+  bottom.append(up);
+
+  if (admin) {
+    const b = el("button", issue.status === "Open" ? "✔ Mark Resolved" : "↺ Reopen");
+    b.onclick = () => {
+      issue.status = issue.status === "Open" ? "Resolved" : "Open";
+      save(); render();
+    };
+    bottom.append(b);
+  }
+
+  c.append(top, el("h3", issue.title),
+           el("div", "📍 " + issue.location + " · " + date, "meta"),
+           el("p", issue.desc), bottom);
+  return c;
+}
+
+$("form").onsubmit = e => {
+  e.preventDefault();
+  const title = $("title").value.trim();
+  const location = $("location").value.trim();
+  const desc = $("desc").value.trim();
+  if (!title || !location || !desc) {
+    $("msg").textContent = "Please fill in every field.";
+    return;
+  }
+  issues.unshift({id:"u"+Date.now(), category:$("category").value, title, location, desc,
+                  votes:0, date:Date.now(), status:"Open", voted:false});
+  const saved = save();
+  filter = "All";
+  e.target.reset();
+  $("msg").textContent = saved ? "Report added and saved." : "Report added, but could not be saved.";
+  render();
+};
+
+$("adminBtn").onclick = e => {
+  admin = !admin;
+  e.target.textContent = "Admin Mode: " + (admin ? "On" : "Off");
+  e.target.classList.toggle("active", admin);
+  e.target.setAttribute("aria-pressed", admin);
+  render();
+};
+
+render();
+</script>
+</body>
+</html>
